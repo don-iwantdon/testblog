@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>초정밀 반응속도 테스트 - ThePresent</title>
+    <title>초정밀 반응속도 테스트 v3.0</title>
     <style>
         body {
             margin: 0;
             padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-            overflow: hidden; /* 스크롤 방지 */
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+            overflow: hidden;
         }
         #screen {
             width: 100vw;
@@ -20,96 +20,307 @@
             align-items: center;
             text-align: center;
             cursor: pointer;
-            user-select: none; /* 텍스트 선택 방지 */
+            user-select: none;
             transition: background-color 0.2s;
         }
         
-        /* 상태별 배경색 */
-        .waiting { background-color: #4b89dc; color: white; } /* 파랑 (대기) */
-        .ready { background-color: #ce4444; color: white; }   /* 빨강 (준비) */
-        .now { background-color: #4bdb6a; color: white; }     /* 초록 (클릭) */
+        /* 색상 테마 */
+        .waiting { background-color: #4b89dc; color: white; }
+        .ready { background-color: #ce4444; color: white; }
+        .now { background-color: #4bdb6a; color: white; }
 
-        h1 { font-size: 2rem; margin-bottom: 10px; }
+        h1 { font-size: 2rem; margin-bottom: 10px; font-weight: 800; }
         p { font-size: 1.2rem; opacity: 0.9; }
         
-        /* 결과 기록 표시 영역 */
-        #records {
+        #status-bar {
             position: absolute;
-            bottom: 20px;
+            top: 20px;
             color: white;
-            font-size: 1rem;
-            opacity: 0.8;
-            z-index: 10;
+            font-size: 1.2rem;
+            font-weight: bold;
+            z-index: 5;
+            background: rgba(0,0,0,0.2);
+            padding: 5px 15px;
+            border-radius: 20px;
         }
+
+        /* 결과 모달창 */
+        #result-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            width: 90%;
+            max-width: 420px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+            animation: popUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+        }
+        @keyframes popUp {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        /* 결과 타이포그래피 */
+        .percentile-display {
+            font-size: 1.2rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        .percentile-big {
+            font-size: 3.5rem;
+            font-weight: 900;
+            color: #2c3e50;
+            line-height: 1.1;
+            margin-bottom: 10px;
+            background: -webkit-linear-gradient(#4b89dc, #2c3e50);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .score-box {
+            background: #f1f3f5;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+        }
+        .score-val { font-size: 1.8rem; font-weight: bold; color: #333; }
+        .score-rank { font-size: 1.1rem; font-weight: bold; color: #e91e63; margin-top:5px; }
+
+        /* 비교 테이블 (정렬 수정) */
+        .table-container {
+            margin: 20px 0;
+            border-top: 2px solid #eee;
+            border-bottom: 2px solid #eee;
+            padding: 10px 0;
+        }
+        .compare-table {
+            width: 100%;
+            font-size: 0.95rem;
+            color: #555;
+            border-collapse: collapse;
+        }
+        .compare-table td {
+            padding: 6px 10px;
+            border-bottom: 1px dashed #eee;
+        }
+        /* 왼쪽 정렬: 등급 이름 */
+        .compare-table td:first-child { text-align: left; font-weight: 600; }
+        /* 오른쪽 정렬: 시간 */
+        .compare-table td:last-child { text-align: right; color: #888; font-family: monospace; font-size: 1rem; }
+        /* 내 등급 하이라이트 */
+        .my-rank-row { background-color: #e3f2fd; color: #1565c0 !important; }
+
+        /* 버튼 그룹 */
+        .btn-group { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
+        
+        button {
+            border: none;
+            padding: 15px 0;
+            width: 100%;
+            font-size: 1.1rem;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.1s;
+        }
+        button:active { transform: scale(0.98); }
+        
+        .retry-btn { background-color: #4b89dc; color: white; flex: 1; }
+        .share-btn { background-color: #fee500; color: #3c1e1e; flex: 1; } /* 카카오톡 느낌 */
+
     </style>
 </head>
 <body>
 
+    <div id="status-bar">기회: <span id="attempt-count">1</span> / 3</div>
+
     <div id="screen" class="waiting">
-        <h1 id="title">화면을 클릭해서 시작하세요</h1>
-        <p id="desc">배경이 초록색이 되면 클릭!</p>
+        <h1 id="title">화면 터치해서 시작</h1>
+        <p id="desc">초록색으로 바뀌면 바로 클릭하세요!</p>
     </div>
-    
-    <div id="records"></div>
+
+    <div id="result-modal">
+        <div class="modal-content">
+            
+            <div class="percentile-display">당신은 상위</div>
+            <div class="percentile-big" id="percentile-text">Top ?%</div>
+            
+            <div class="score-box">
+                <div class="score-val" id="final-score">0ms</div>
+                <div class="score-rank" id="final-rank-name">측정 중...</div>
+            </div>
+            
+            <div class="table-container">
+                <table class="compare-table" id="compare-table">
+                    </table>
+            </div>
+
+            <div class="btn-group">
+                <button class="retry-btn" onclick="resetGame()">다시 하기</button>
+                <button class="share-btn" onclick="shareResult()">결과 공유</button>
+            </div>
+        </div>
+    </div>
 
     <script>
         const screen = document.querySelector('#screen');
         const title = document.querySelector('#title');
         const desc = document.querySelector('#desc');
-        const recordsDiv = document.querySelector('#records');
+        const statusSpan = document.querySelector('#attempt-count');
+        const modal = document.querySelector('#result-modal');
+        const finalScoreDiv = document.querySelector('#final-score');
+        const finalRankName = document.querySelector('#final-rank-name');
+        const percentileText = document.querySelector('#percentile-text');
+        const tableBody = document.querySelector('#compare-table');
 
-        let startTime;
-        let endTime;
-        let timeoutId;
-        let records = [];
+        let startTime, endTime, timeoutId;
+        let attempts = 0;
+        let scores = [];
+        let state = 'waiting';
 
-        // 게임 상태: waiting(시작전), ready(준비-빨강), now(클릭-초록)
-        let state = 'waiting'; 
+        // 30ms 단위 티어 데이터 (기준 점수, 이름, 상위%)
+        const tiers = [
+            { limit: 200, name: "⚡ 신의 반응속도", percent: "0.1%" },
+            { limit: 230, name: "👽 프로게이머", percent: "1%" },
+            { limit: 260, name: "🔥 챌린저", percent: "5%" },
+            { limit: 290, name: "💎 다이아몬드", percent: "15%" },
+            { limit: 320, name: "💿 플래티넘 (평균)", percent: "30%" },
+            { limit: 350, name: "🥇 골드", percent: "50%" },
+            { limit: 380, name: "🥈 실버", percent: "70%" },
+            { limit: 400, name: "🥉 브론즈", percent: "90%" },
+            { limit: 9999, name: "🕊️ 평화주의자", percent: "99%" }
+        ];
 
         screen.addEventListener('click', function() {
-            if (state === 'waiting') {
-                // 게임 시작 -> 준비 상태(빨강)로 변경
-                state = 'ready';
-                screen.className = 'ready';
-                title.textContent = "기다리세요...";
-                desc.textContent = "아직 클릭하지 마세요.";
+            if (state === 'finished') return;
+            if (state === 'waiting') startGame();
+            else if (state === 'ready') failGame();
+            else if (state === 'now') successGame();
+        });
 
-                // 2~5초 사이 무작위 시간에 초록색으로 변경
-                const randomTime = Math.floor(Math.random() * 3000) + 2000;
-                
-                timeoutId = setTimeout(function() {
-                    state = 'now';
-                    screen.className = 'now';
-                    title.textContent = "지금 클릭하세요!";
-                    desc.textContent = "";
-                    startTime = new Date(); // 시간 측정 시작
-                }, randomTime);
+        function startGame() {
+            state = 'ready';
+            screen.className = 'ready';
+            title.textContent = "기다리세요...";
+            desc.textContent = "성급한 클릭 금지";
+            
+            const randomTime = Math.floor(Math.random() * 3000) + 2000;
+            timeoutId = setTimeout(() => {
+                state = 'now';
+                screen.className = 'now';
+                title.textContent = "클릭!!!";
+                desc.textContent = "";
+                startTime = new Date();
+            }, randomTime);
+        }
 
-            } else if (state === 'ready') {
-                // 준비 상태에서 너무 빨리 클릭했을 때 (부정출발)
-                clearTimeout(timeoutId);
-                state = 'waiting';
-                screen.className = 'waiting';
-                title.textContent = "너무 빨랐어요!";
-                desc.textContent = "성급하시군요. 다시 클릭해서 시작하세요.";
+        function failGame() {
+            clearTimeout(timeoutId);
+            state = 'waiting';
+            screen.className = 'waiting';
+            title.textContent = "너무 빨랐어요!";
+            desc.textContent = "다시 터치해서 침착하게 시작하세요.";
+        }
 
-            } else if (state === 'now') {
-                // 초록색일 때 클릭 성공
-                endTime = new Date();
-                const result = endTime - startTime; // 반응속도(ms) 계산
-                
-                records.push(result); // 기록 저장
-                
+        function successGame() {
+            endTime = new Date();
+            const result = endTime - startTime;
+            scores.push(result);
+            attempts++;
+
+            if (attempts < 3) {
                 state = 'waiting';
                 screen.className = 'waiting';
                 title.textContent = `${result}ms`;
-                desc.textContent = "클릭해서 다시 도전하세요!";
-                
-                // 하단에 평균 기록 보여주기 (옵션)
-                const avg = Math.round(records.reduce((a, b) => a + b) / records.length);
-                recordsDiv.textContent = `현재 평균: ${avg}ms`;
+                desc.textContent = "터치해서 다음 라운드 진행";
+                statusSpan.textContent = attempts + 1;
+            } else {
+                state = 'finished';
+                showResult();
             }
-        });
+        }
+
+        function showResult() {
+            const average = Math.round(scores.reduce((a, b) => a + b) / scores.length);
+            
+            // 내 티어 찾기
+            let myTier = tiers[tiers.length - 1]; // 기본값
+            for (let t of tiers) {
+                if (average <= t.limit) {
+                    myTier = t;
+                    break;
+                }
+            }
+
+            // 결과 화면 업데이트
+            percentileText.textContent = `상위 ${myTier.percent}`;
+            finalScoreDiv.textContent = `${average}ms`;
+            finalRankName.textContent = myTier.name;
+            finalRankName.style.color = (average >= 400) ? "#4caf50" : "#e91e63";
+
+            // 테이블 생성 (내 등급 강조)
+            let tableHTML = "";
+            tiers.forEach(t => {
+                const isMyRank = (t === myTier) ? "class='my-rank-row'" : "";
+                // 평화주의자는 400ms~ 로 표시, 나머지는 ~Limit 표시
+                const limitText = (t.limit === 9999) ? "400ms~" : `~${t.limit}ms`;
+                
+                tableHTML += `<tr ${isMyRank}>
+                    <td>${t.name}</td>
+                    <td>${limitText}</td>
+                </tr>`;
+            });
+            tableBody.innerHTML = tableHTML;
+            
+            modal.style.display = "flex";
+        }
+
+        function shareResult() {
+            const average = document.querySelector('#final-score').textContent;
+            const rank = document.querySelector('#final-rank-name').textContent;
+            const text = `[반응속도 테스트]\n제 평균 기록은 ${average} 입니다!\n등급: ${rank}\n\n도전하기 👇`;
+            const url = window.location.href;
+
+            if (navigator.share) {
+                navigator.share({
+                    title: '반응속도 테스트',
+                    text: text,
+                    url: url
+                });
+            } else {
+                // PC에서는 클립보드 복사
+                const tempInput = document.createElement("input");
+                document.body.appendChild(tempInput);
+                tempInput.value = `${text}\n${url}`;
+                tempInput.select();
+                document.execCommand("copy");
+                document.body.removeChild(tempInput);
+                alert("결과가 클립보드에 복사되었습니다!");
+            }
+        }
+
+        function resetGame() {
+            attempts = 0;
+            scores = [];
+            state = 'waiting';
+            statusSpan.textContent = "1";
+            modal.style.display = "none";
+            screen.className = 'waiting';
+            title.textContent = "화면 터치해서 시작";
+            desc.textContent = "초록색으로 바뀌면 바로 클릭!";
+        }
     </script>
 </body>
 </html>
