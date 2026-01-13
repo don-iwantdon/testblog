@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>초정밀 반응속도 테스트 - ThePresent</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+            overflow: hidden; /* 스크롤 방지 */
+        }
+        #screen {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            cursor: pointer;
+            user-select: none; /* 텍스트 선택 방지 */
+            transition: background-color 0.2s;
+        }
+        
+        /* 상태별 배경색 */
+        .waiting { background-color: #4b89dc; color: white; } /* 파랑 (대기) */
+        .ready { background-color: #ce4444; color: white; }   /* 빨강 (준비) */
+        .now { background-color: #4bdb6a; color: white; }     /* 초록 (클릭) */
+
+        h1 { font-size: 2rem; margin-bottom: 10px; }
+        p { font-size: 1.2rem; opacity: 0.9; }
+        
+        /* 결과 기록 표시 영역 */
+        #records {
+            position: absolute;
+            bottom: 20px;
+            color: white;
+            font-size: 1rem;
+            opacity: 0.8;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="screen" class="waiting">
+        <h1 id="title">화면을 클릭해서 시작하세요</h1>
+        <p id="desc">배경이 초록색이 되면 클릭!</p>
+    </div>
+    
+    <div id="records"></div>
+
+    <script>
+        const screen = document.querySelector('#screen');
+        const title = document.querySelector('#title');
+        const desc = document.querySelector('#desc');
+        const recordsDiv = document.querySelector('#records');
+
+        let startTime;
+        let endTime;
+        let timeoutId;
+        let records = [];
+
+        // 게임 상태: waiting(시작전), ready(준비-빨강), now(클릭-초록)
+        let state = 'waiting'; 
+
+        screen.addEventListener('click', function() {
+            if (state === 'waiting') {
+                // 게임 시작 -> 준비 상태(빨강)로 변경
+                state = 'ready';
+                screen.className = 'ready';
+                title.textContent = "기다리세요...";
+                desc.textContent = "아직 클릭하지 마세요.";
+
+                // 2~5초 사이 무작위 시간에 초록색으로 변경
+                const randomTime = Math.floor(Math.random() * 3000) + 2000;
+                
+                timeoutId = setTimeout(function() {
+                    state = 'now';
+                    screen.className = 'now';
+                    title.textContent = "지금 클릭하세요!";
+                    desc.textContent = "";
+                    startTime = new Date(); // 시간 측정 시작
+                }, randomTime);
+
+            } else if (state === 'ready') {
+                // 준비 상태에서 너무 빨리 클릭했을 때 (부정출발)
+                clearTimeout(timeoutId);
+                state = 'waiting';
+                screen.className = 'waiting';
+                title.textContent = "너무 빨랐어요!";
+                desc.textContent = "성급하시군요. 다시 클릭해서 시작하세요.";
+
+            } else if (state === 'now') {
+                // 초록색일 때 클릭 성공
+                endTime = new Date();
+                const result = endTime - startTime; // 반응속도(ms) 계산
+                
+                records.push(result); // 기록 저장
+                
+                state = 'waiting';
+                screen.className = 'waiting';
+                title.textContent = `${result}ms`;
+                desc.textContent = "클릭해서 다시 도전하세요!";
+                
+                // 하단에 평균 기록 보여주기 (옵션)
+                const avg = Math.round(records.reduce((a, b) => a + b) / records.length);
+                recordsDiv.textContent = `현재 평균: ${avg}ms`;
+            }
+        });
+    </script>
+</body>
+</html>
